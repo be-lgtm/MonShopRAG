@@ -7,7 +7,7 @@ using MonShop.Helpers;  //
 
 namespace MonShop.Pages.Cart
 {
-    public class IndexModel : PageModel
+    public class IndexModel : PageModel 
     {
         private readonly ApplicationDbContext _context;
 

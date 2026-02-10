@@ -1,0 +1,192 @@
+﻿@page
+@model MonShop.Pages.ChatModel
+
+@{
+    ViewData["Title"] = "Assistant IA";
+}
+
+<style>
+    .chat-container {
+        max-width: 900px;
+        margin: 0 auto;
+    }
+
+    .chat-box {
+        background: linear-gradient(135deg, #4285f4 0%, #34a853 100%);
+        border-radius: 20px;
+        padding: 30px;
+        min-height: 450px;
+        margin-bottom: 30px;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    }
+
+    .message {
+        padding: 18px 22px;
+        border-radius: 15px;
+        margin-bottom: 20px;
+        animation: slideIn 0.4s ease-out;
+        box-shadow: 0 3px 15px rgba(0,0,0,0.15);
+        line-height: 1.6;
+    }
+
+    .user-message {
+        background: #ffffff;
+        color: #333;
+        margin-left: 15%;
+        border-bottom-right-radius: 5px;
+    }
+
+    .bot-message {
+        background: rgba(255,255,255,0.98);
+        border: 2px solid #fff;
+        margin-right: 15%;
+        border-bottom-left-radius: 5px;
+    }
+
+    @@keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(15px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .chat-input {
+        border-radius: 30px;
+        padding: 16px 24px;
+        border: 3px solid #4285f4;
+        font-size: 1.05rem;
+    }
+
+        .chat-input:focus {
+            border-color: #34a853;
+            box-shadow: 0 0 0 0.3rem rgba(52, 168, 83, 0.25);
+        }
+
+    .send-btn {
+        border-radius: 30px;
+        padding: 14px 40px;
+        background: linear-gradient(135deg, #4285f4 0%, #34a853 100%);
+        border: none;
+        font-weight: bold;
+        font-size: 1.05rem;
+        transition: all 0.3s;
+    }
+
+        .send-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 20px rgba(66, 133, 244, 0.4);
+        }
+
+    .welcome-box {
+        text-align: center;
+        color: white;
+        padding: 50px 20px;
+    }
+
+        .welcome-box h3 {
+            font-size: 2.2rem;
+            margin-bottom: 25px;
+            font-weight: bold;
+        }
+
+    .gemini-logo {
+        font-size: 4rem;
+        margin-bottom: 20px;
+        animation: float 3s ease-in-out infinite;
+    }
+
+    @@keyframes float {
+        0%, 100% {
+            transform: translateY(0px);
+        }
+
+        50% {
+            transform: translateY(-10px);
+        }
+    }
+
+    .example-questions {
+        background: rgba(255,255,255,0.15);
+        border-radius: 20px;
+        padding: 25px;
+        margin-top: 35px;
+        backdrop-filter: blur(10px);
+    }
+
+        .example-questions li {
+            color: white;
+            margin: 12px 0;
+            font-size: 1rem;
+            text-align: left;
+        }
+</style>
+
+<div class="container mt-4 chat-container">
+    <div class="text-center mb-4">
+        <h1 style="background: linear-gradient(135deg, #4285f4 0%, #34a853 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-size: 2.5rem; font-weight: bold;">
+            🤖 Assistant IA MonShop
+        </h1>
+        <p class="text-muted">Propulsé par <strong>Google Gemini AI</strong></p>
+    </div>
+    
+    <div class="chat-box">
+        @if (string.IsNullOrEmpty(Model.BotResponse))
+        {
+            <div class="welcome-box">
+                <div class="gemini-logo">✨</div>
+                <h3>Bonjour ! Je suis Gemini</h3>
+                <p class="lead">Votre assistant virtuel intelligent chez MonShop</p>
+                <p>Je connais tous nos produits et je suis là pour vous aider !</p>
+
+                <div class="example-questions">
+                    <p class="fw-bold mb-3" style="font-size: 1.1rem;">💡 Questions que vous pouvez me poser :</p>
+                    <ul class="list-unstyled">
+                        <li>💰 "Quel est le prix de l'iPhone 15 Pro ?"</li>
+                        <li>🔍 "Recommande-moi un bon ordinateur portable"</li>
+                        <li>📦 "Quels produits électroniques avez-vous ?"</li>
+                        <li>👟 "Avez-vous des chaussures de sport Nike ?"</li>
+                        <li>❓ "Comment passer une commande ?"</li>
+                        <li>💻 "Quelle est la différence entre le MacBook et l'iPad ?"</li>
+                    </ul>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="message user-message">
+                <strong>😊 Vous :</strong><br>
+                @Model.UserMessage
+            </div>
+
+            <div class="message bot-message">
+                <strong>✨ Gemini :</strong><br>
+                @Model.BotResponse
+            </div>
+        }
+    </div>
+
+    <form method="post">
+        <div class="input-group input-group-lg">
+            <input type="text"
+                   asp-for="UserMessage"
+                   class="form-control chat-input"
+                   placeholder="Posez votre question à Gemini..."
+                   required
+                   autofocus />
+            <button type="submit" class="btn btn-primary send-btn ms-3">
+                Envoyer 🚀
+            </button>
+        </div>
+    </form>
+
+    <div class="text-center mt-4">
+        <a href="/Shop" class="btn btn-outline-primary me-2">🛍️ Boutique</a>
+        <a href="/Cart" class="btn btn-outline-success me-2">🛒 Panier</a>
+        <a href="/" class="btn btn-outline-secondary">🏠 Accueil</a>
+    </div>
+</div>
