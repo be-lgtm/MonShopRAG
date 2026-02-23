@@ -1,85 +1,110 @@
-﻿using Mscc.GenerativeAI;
-using MonShop.Data;
+﻿using MonShop.Data;
 using Microsoft.EntityFrameworkCore;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
 
 namespace MonShop.Services
 {
     public class ChatbotService
     {
-        private readonly GoogleAI _gemini;
+        private readonly string _apiKey;
         private readonly ApplicationDbContext _context;
+        private readonly HttpClient _httpClient;
+        private readonly RagService _ragService; // ✨ NOUVEAU
 
-        // Constructeur : initialise Gemini et la base de données
-        public ChatbotService(IConfiguration configuration, ApplicationDbContext context)
+        public ChatbotService(
+            IConfiguration configuration,
+            ApplicationDbContext context,
+            RagService ragService) // ✨ NOUVEAU
         {
-            // Récupère la clé API depuis appsettings.json
-            var apiKey = configuration["Gemini:ApiKey"];
-            
-            // Crée le client Google Gemini avec la clé
-            _gemini = new GoogleAI(apiKey);
-            
-            // Garde une référence à la base de données
+            _apiKey = configuration["Gemini:ApiKey"];
             _context = context;
+            _httpClient = new HttpClient();
+            _ragService = ragService; // ✨ NOUVEAU
         }
 
-        // Méthode qui envoie un message à Gemini et récupère la réponse
         public async Task<string> GetResponseAsync(string userMessage)
         {
             try
             {
-                // ÉTAPE 1 : Récupérer tous les produits de la base de données
+                // ✨ UTILISER RAG POUR LES QUESTIONS GÉNÉRALES
+                if (IsGeneralQuestion(userMessage))
+                {
+                    return await _ragService.AskQuestionAsync(userMessage);
+                }
+
+                // SINON, utiliser l'ancienne méthode avec les produits
                 var products = await _context.Products.ToListAsync();
-                
-                // ÉTAPE 2 : Créer un texte avec la liste des produits
-                string productsContext = "Produits disponibles dans la boutique MonShop :\n\n";
+
+                string productsContext = "Produits disponibles :\n";
                 foreach (var product in products)
                 {
                     productsContext += $"- {product.Name} ({product.Category}) - {product.Price:C} - Stock: {product.Stock}\n";
                 }
 
-                // ÉTAPE 3 : Créer le prompt complet
-                string fullPrompt = $@"Tu es un assistant virtuel intelligent pour MonShop, une boutique en ligne.
+                string fullPrompt = $@"Tu es un assistant MonShop. Réponds en français, sois concis.
 
 {productsContext}
 
-TON RÔLE :
-- Aide les clients à trouver des produits
-- Réponds aux questions sur les prix et la disponibilité
-- Recommande des produits selon leurs besoins
-- Explique comment passer commande
-- Sois amical, professionnel et serviable
+Question: {userMessage}";
 
-RÈGLES :
-- Réponds TOUJOURS en français
-- Sois concis (maximum 3-4 phrases)
-- Si un produit est demandé, donne son prix exact et son stock
-- Si le stock est 0, dis que c'est en rupture de stock
-- Ne parle QUE des produits qui existent dans la liste ci-dessus
+                var requestBody = new
+                {
+                    contents = new[]
+                    {
+                        new
+                        {
+                            parts = new[]
+                            {
+                                new { text = fullPrompt }
+                            }
+                        }
+                    }
+                };
 
-QUESTION DU CLIENT :
-{userMessage}
+                var json = JsonSerializer.Serialize(requestBody);
+                var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-RÉPONSE :";
+                var url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={_apiKey}";
+                var response = await _httpClient.PostAsync(url, content);
 
-                // ÉTAPE 4 : Créer le modèle Gemini
-               
-                var model = _gemini.GenerativeModel("models/gemini-1.0-pro");
+                if (!response.IsSuccessStatusCode)
+                {
+                    var error = await response.Content.ReadAsStringAsync();
+                    return $"❌ Erreur API : {error}";
+                }
 
+                var responseJson = await response.Content.ReadAsStringAsync();
+                var doc = JsonDocument.Parse(responseJson);
 
+                var text = doc.RootElement
+                    .GetProperty("candidates")[0]
+                    .GetProperty("content")
+                    .GetProperty("parts")[0]
+                    .GetProperty("text")
+                    .GetString();
 
-                // ÉTAPE 5 : Envoyer le prompt à Gemini
-                var response = await model.GenerateContent(fullPrompt);
-
-                // ÉTAPE 6 : Extraire et retourner le texte
-                return response.Text ?? "Désolé, je n'ai pas pu générer de réponse.";
-
-
+                return text ?? "Pas de réponse générée.";
             }
             catch (Exception ex)
             {
-                // En cas d'erreur, retourner un message d'erreur convivial
-                return $"Désolé, une erreur s'est produite : {ex.Message}";
+                return $"❌ Erreur : {ex.Message}";
             }
+        }
+
+        /// <summary>
+        /// Détermine si la question est générale (FAQ, politique, etc.)
+        /// </summary>
+        private bool IsGeneralQuestion(string message)
+        {
+            var keywords = new[]
+            {
+                "retour", "livraison", "paiement", "service client",
+                "contact", "politique", "garantie", "comment", "pourquoi"
+            };
+
+            return keywords.Any(k => message.ToLower().Contains(k));
         }
     }
 }
